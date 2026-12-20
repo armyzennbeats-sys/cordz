@@ -1,0 +1,27 @@
+CORDZ - chord instrument (macOS)
+
+EASIEST INSTALL (no Apple warning, installs LowRoll + LowFlow + Cordz): quit FL Studio, open Terminal and paste:
+
+curl -fsSL https://raw.githubusercontent.com/armyzennbeats-sys/cordz/main/install.sh | bash
+
+MANUAL INSTALL
+   Copy Cordz.vst3 to ~/Library/Audio/Plug-Ins/VST3/ then run in Terminal:
+   xattr -cr ~/Library/Audio/Plug-Ins/VST3/Cordz.vst3
+
+FL STUDIO
+   Options > Manage plugins > Find installed plugins. Add it from the Channel rack: + > Cordz.
+
+PLAYING IT
+   Chord pads        hold a pad (or several) and press ONE key in the chord zone C3-B3: you get the whole chord.
+                     Maj Min Sus Dim set the triad; 6 m7 M7 9 add notes (Min + m7 = minor seventh).
+   Pads from MIDI    notes C0-G0 hold pads 1-8, so you can play pads with your left hand (Options to turn off)
+   QWERTY            keys 1-8 hold pads, A W S E D F T G Y H U J K play notes from C3, Z / X change octave
+   Latch             keeps the chord ringing after you let go; pads stick when you click them
+   Key mode          pick a key on the wheel; every key in the chord zone then plays a chord that fits
+   Voicing           big knob re-voices the chord (inversions, drop 2, open); small knob moves the bass octave
+   Bass              the bass sound follows the chord root; play C1-B2 to play the bass yourself
+   Melody            C4 and up plays single notes with the chord sound
+   Perform           Strum, Slop, Harp, Arp, Pattern; click the lit mode again to turn it off.
+                     Rate, direction, range, steps (click to edit), amount. Pin keeps settings when you change sounds.
+   Effects           chorus, delay (synced), reverb. Pin keeps them when you change sounds.
+   EDIT              shape the chord sound (oscillators, filter, envelope) and the bass, then save it as a user sound

@@ -1,0 +1,108 @@
+name: Build macOS plugin
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: |
+          cmake -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+
+      - name: Build
+        run: cmake --build build --config Release -j 4
+
+      - name: Sign (ad-hoc) and package
+        run: |
+          set -e
+          ART=build/Cordz_artefacts/Release
+          mkdir -p dist/Cordz
+          cp -R "$ART/VST3/Cordz.vst3" dist/Cordz/
+          cp -R "$ART/AU/Cordz.component" dist/Cordz/
+          cp -R "$ART/Standalone/Cordz.app" dist/Cordz/
+          for b in dist/Cordz/Cordz.vst3 dist/Cordz/Cordz.component dist/Cordz/Cordz.app; do
+            codesign --force --deep --sign - "$b"
+          done
+          cp INSTALL.txt dist/Cordz/
+          lipo -info dist/Cordz/Cordz.vst3/Contents/MacOS/Cordz
+          cd dist && ditto -c -k --keepParent Cordz Cordz-macOS.zip
+
+      - name: Build Steinberg VST3 validator
+        run: |
+          set -e
+          git clone --depth 1 --recursive --shallow-submodules https://github.com/steinbergmedia/vst3sdk.git "$RUNNER_TEMP/vst3sdk"
+          cmake -B "$RUNNER_TEMP/vst3build" -S "$RUNNER_TEMP/vst3sdk" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF \
+            -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF \
+            -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF \
+            -DSMTG_CREATE_PLUGIN_LINK=OFF
+          cmake --build "$RUNNER_TEMP/vst3build" --config Release --target validator -j 4
+          VALIDATOR=$(find "$RUNNER_TEMP/vst3build" -type f -name validator -perm -u+x | head -1)
+          echo "Validator: $VALIDATOR"
+          echo "VST3_VALIDATOR=$VALIDATOR" >> "$GITHUB_ENV"
+
+      - name: Steinberg VST3 validator
+        run: |
+          mkdir -p logs
+          "$VST3_VALIDATOR" dist/Cordz/Cordz.vst3 2>&1 | tee logs/vst3-validator.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Apple AU validator (auval)
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components logs
+          cp -R dist/Cordz/Cordz.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 2
+          auval -a | grep -i lowroll || true
+          auval -strict -v aumu Cdz1 Lwrl 2>&1 | tee logs/auval.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: pluginval (VST3 and AU)
+        run: |
+          set -e
+          curl -sSL -o "$RUNNER_TEMP/pluginval.zip" https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q -o "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP/pluginval"
+          PV="$RUNNER_TEMP/pluginval/pluginval.app/Contents/MacOS/pluginval"
+          mkdir -p logs
+          "$PV" --strictness-level 7 --timeout-ms 600000 --vst3validator "$VST3_VALIDATOR" \
+            --validate dist/Cordz/Cordz.vst3 2>&1 | tee logs/pluginval-vst3.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          "$PV" --strictness-level 7 --timeout-ms 600000 \
+            --validate ~/Library/Audio/Plug-Ins/Components/Cordz.component 2>&1 | tee logs/pluginval-au.txt
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cordz-validation-logs
+          path: logs/
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cordz-macOS
+          path: dist/Cordz-macOS.zip
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" dist/Cordz-macOS.zip \
+            --title "Cordz 1.0.${{ github.run_number }} (macOS)" \
+            --notes-file RELEASE_NOTES.md \
+            --latest
