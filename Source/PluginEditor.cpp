@@ -67,8 +67,10 @@ namespace
             auto r = getLocalBounds().toFloat().reduced (2.0f);
             if (l)
             {
-                g.setColour (dark ? juce::Colour (0xff3a3c42) : cz::ink);
+                g.setColour (juce::Colours::white.withAlpha (dark ? 0.12f : 0.1f));
                 g.fillRoundedRectangle (r, 6.0f);
+                g.setColour (dark ? cz::blue : cz::bronze.withAlpha (0.7f));
+                g.fillRoundedRectangle (r.getX() + r.getWidth() * 0.3f, r.getBottom() - 3.0f, r.getWidth() * 0.4f, 2.5f, 1.2f);
             }
             g.setColour (l ? juce::Colours::white : (dark ? cz::dim : cz::inkSoft));
             g.setFont (cz::mono (dark ? 17.0f : 14.0f));
@@ -123,7 +125,8 @@ namespace
     {
     public:
         explicit Panel (juce::String t) : title (std::move (t)) {}
-        void paint (juce::Graphics& g) override { cz::drawPanel (g, getLocalBounds().toFloat(), title); paintExtra (g); }
+        void paint (juce::Graphics& g) override { cz::drawPanel (g, getLocalBounds().toFloat(), title, live && live()); paintExtra (g); }
+        std::function<bool()> live;
         virtual void paintExtra (juce::Graphics&) {}
         juce::String title;
     };
@@ -260,12 +263,14 @@ namespace
             auto rf = r.toFloat();
             g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (rf.translated (0, 2), 9);
             g.setColour (cz::display); g.fillRoundedRectangle (rf, 9);
-            if (targeted) { g.setColour (c.withAlpha (0.55f)); g.drawRoundedRectangle (rf.reduced (1), 9, 1.5f); }
+            g.setColour (juce::Colours::white.withAlpha (0.1f)); g.drawRoundedRectangle (rf.reduced (0.5f), 9, 1.0f);
+            if (targeted) { g.setColour (c.withAlpha (0.7f)); g.drawRoundedRectangle (rf.reduced (1), 9, 1.5f); }
             const char* glyphs[] = { "<", ">", "" };
             for (int i = 0; i < 3; ++i)
             {
                 auto b = juce::Rectangle<float> (rf.getX() + 10 + i * 47.0f, rf.getY() + 9, 38, rf.getHeight() - 18);
-                g.setColour (juce::Colour (0xff1a1c22)); g.fillRoundedRectangle (b, 5);
+                g.setColour (juce::Colours::white.withAlpha (0.07f)); g.fillRoundedRectangle (b, 5);
+                g.setColour (cz::bronze.withAlpha (0.35f)); g.drawRoundedRectangle (b, 5, 1.0f);
                 g.setColour (cz::bronzeHi);
                 if (i < 2) { g.setFont (cz::mono (18.0f)); g.drawText (glyphs[i], b, juce::Justification::centred); }
                 else
@@ -531,10 +536,15 @@ namespace
         static constexpr float cx = 145, cy = 214, rOut = 118, rIn = 66;
         void paintExtra (juce::Graphics& g) override
         {
-            g.setColour (juce::Colours::black.withAlpha (0.35f));
-            g.fillEllipse (cx - rOut - 4, cy - rOut, (rOut + 4) * 2, (rOut + 6) * 2);
-            g.setColour (cz::bronzeLo.darker (0.5f));
-            g.fillEllipse (cx - rOut - 3, cy - rOut - 3, (rOut + 3) * 2, (rOut + 3) * 2);
+            g.setColour (juce::Colours::black.withAlpha (0.5f));
+            g.fillEllipse (cx - rOut - 4, cy - rOut + 4, (rOut + 4) * 2, (rOut + 6) * 2);
+            // copper winding around the wheel: a cord wrapped round the key ring
+            for (int t = 0; t < 120; ++t)
+            {
+                const float a = juce::MathConstants<float>::twoPi * (float) t / 120.0f;
+                g.setColour ((t % 2 ? cz::bronzeHi : cz::bronzeLo).withAlpha (0.8f));
+                g.drawLine (cx + std::sin (a) * (rOut + 2), cy - std::cos (a) * (rOut + 2), cx + std::sin (a + 0.04f) * (rOut + 7), cy - std::cos (a + 0.04f) * (rOut + 7), 2.0f);
+            }
             const int sel = key.geti();
             for (int i = 0; i < 12; ++i)
             {
@@ -543,24 +553,26 @@ namespace
                 seg.addPieSegment (cx - rOut, cy - rOut, rOut * 2, rOut * 2, a0 + 0.012f, a1 - 0.012f, rIn / rOut);
                 if (i == sel)
                 {
-                    g.setColour (cz::blueGlow.withAlpha (0.4f)); g.strokePath (seg, juce::PathStrokeType (6.0f));
+                    g.setColour (cz::blueGlow.withAlpha (0.4f)); g.strokePath (seg, juce::PathStrokeType (8.0f));
                     juce::ColourGradient gr (cz::blueHi, cx, cy - rOut, cz::blue, cx, cy + rOut, false);
                     g.setGradientFill (gr);
+                    g.fillPath (seg);
                 }
                 else
                 {
-                    juce::ColourGradient gr (cz::bronzeHi, cx, cy - rOut, cz::bronzeLo, cx, cy + rOut, false);
-                    gr.addColour (0.5, cz::bronze);
-                    g.setGradientFill (gr);
+                    g.setColour (juce::Colour (0xff15161a).withAlpha (0.9f)); g.fillPath (seg);
+                    juce::ColourGradient gr (juce::Colours::white.withAlpha (0.12f), cx, cy - rOut, juce::Colours::white.withAlpha (0.02f), cx, cy + rOut, false);
+                    g.setGradientFill (gr); g.fillPath (seg);
+                    g.setColour (cz::bronze.withAlpha (0.5f)); g.strokePath (seg, juce::PathStrokeType (1.0f));
                 }
-                g.fillPath (seg);
                 const float am = (a0 + a1) * 0.5f, rm = (rOut + rIn) * 0.5f;
                 g.setColour (i == sel ? juce::Colours::white : cz::ink);
                 g.setFont (cz::mono (16.0f));
                 g.drawText (noteName (i), (int) (cx + std::sin (am) * rm - 20), (int) (cy - std::cos (am) * rm - 10), 40, 20, juce::Justification::centred);
             }
-            g.setColour (juce::Colour (0xff15171c));
+            g.setColour (juce::Colour (0xff07080a));
             g.fillEllipse (cx - rIn + 4, cy - rIn + 4, (rIn - 4) * 2, (rIn - 4) * 2);
+            cz::drawCore (g, { cx, cy }, rIn - 12, cz::blue.withAlpha (0.13f));
             g.setColour (juce::Colours::white);
             g.setFont (cz::fat (40.0f));
             g.drawText (noteName (sel), (int) cx - 50, (int) cy - 34, 100, 46, juce::Justification::centred);
@@ -600,6 +612,26 @@ namespace
             addAndMakeVisible (latchBtn);
             latchBtn.setBounds (350, 16, 80, 38);
         }
+        // Glass cube with the CORDZ core inside; lit = the core fills with blue light
+        static void drawGlassPad (juce::Graphics& g, juce::Rectangle<float> r, bool lit)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.6f)); g.fillRoundedRectangle (r.translated (0, lit ? 2.0f : 6.0f), 12);
+            if (lit)
+                for (int k = 3; k >= 1; --k) { g.setColour (cz::blueGlow.withAlpha (0.1f * (float) k)); g.fillRoundedRectangle (r.expanded (3.0f * (float) (4 - k)), 15); }
+            g.setColour (lit ? cz::blue.withAlpha (0.88f) : juce::Colour (0xff121317).withAlpha (0.92f));
+            g.fillRoundedRectangle (r, 12);
+            juce::ColourGradient top (juce::Colours::white.withAlpha (lit ? 0.3f : 0.12f), r.getX(), r.getY(), juce::Colours::white.withAlpha (0.0f), r.getX(), r.getCentreY(), false);
+            g.setGradientFill (top); g.fillRoundedRectangle (r, 12);
+            // inner bevel: the cube's far faces seen through the glass
+            g.setColour (juce::Colours::white.withAlpha (lit ? 0.25f : 0.07f));
+            g.drawRoundedRectangle (r.reduced (9), 7, 1.0f);
+            g.drawLine (r.getX() + 3, r.getY() + 3, r.getX() + 11, r.getY() + 11, 1.0f);
+            g.drawLine (r.getRight() - 3, r.getBottom() - 3, r.getRight() - 11, r.getBottom() - 11, 1.0f);
+            cz::drawCore (g, r.getCentre().translated (0, 8), 21.0f, lit ? juce::Colours::white.withAlpha (0.8f) : cz::bronze.withAlpha (0.28f));
+            g.setColour (lit ? juce::Colour (0xffc0d3ff) : cz::bronze.withAlpha (0.6f));
+            g.drawRoundedRectangle (r.reduced (0.6f), 12, 1.2f);
+        }
+
         juce::Rectangle<float> padRect (int i) const { return { 21.0f + (float) (i % 4) * 105.0f, 66.0f + (float) (i / 4) * 110.0f, 91, 96 }; }
         void paintExtra (juce::Graphics& g) override
         {
@@ -608,14 +640,13 @@ namespace
             {
                 const bool lit = (mask >> i) & 1;
                 auto r = padRect (i);
-                cz::drawBronzeBox (g, r, 10.0f, lit, lit);
+                drawGlassPad (g, r, lit);
                 g.setColour (lit ? juce::Colours::white : cz::ink);
-                g.setFont (cz::mono (22.0f));
-                g.drawText (padName (i), r.translated (0, lit ? 1 : 0), juce::Justification::centred);
-                if (lit) { g.setColour (juce::Colour (0xffcfe0ff)); g.fillEllipse (r.getRight() - 16, r.getY() + 8, 7, 7); }
-                g.setColour (lit ? juce::Colours::white.withAlpha (0.6f) : cz::ink.withAlpha (0.35f));
+                g.setFont (cz::mono (19.0f));
+                g.drawText (padName (i), r.reduced (11, 9).translated (0, lit ? 1 : 0), juce::Justification::topLeft);
+                g.setColour (lit ? juce::Colours::white.withAlpha (0.7f) : cz::inkSoft);
                 g.setFont (cz::mono (10.0f, false));
-                g.drawText (juce::String (i + 1), r.reduced (8, 6), juce::Justification::bottomLeft);
+                g.drawText (juce::String (i + 1), r.reduced (10, 8), juce::Justification::bottomRight);
             }
             g.setColour (cz::inkSoft);
             g.setFont (cz::mono (11.5f, false, 0.12f));
@@ -711,14 +742,17 @@ namespace
                 auto r = stepRect (i);
                 const bool on = (mask >> i) & 1;
                 if (on) { g.setColour (cz::blueGlow.withAlpha (0.3f)); g.fillRoundedRectangle (r.expanded (2), 5); }
-                g.setColour (on ? cz::blue : juce::Colour (0xff1c1d21));
+                g.setColour (on ? cz::blue : juce::Colours::white.withAlpha (0.06f));
                 g.fillRoundedRectangle (r, 4);
+                g.setColour (on ? juce::Colour (0xffa9c2ff) : cz::bronze.withAlpha (0.35f));
+                g.drawRoundedRectangle (r.reduced (0.5f), 4, 1.0f);
                 if (i == cur) { g.setColour (juce::Colours::white); g.drawRoundedRectangle (r.expanded (1.5f), 5, 2.0f); }
                 if (i % 4 == 0) { g.setColour (cz::ink.withAlpha (0.5f)); g.fillRect (r.getX(), r.getBottom() + 4, r.getWidth(), 2.0f); }
             }
             // amount bar
             auto a = amountRect();
-            g.setColour (juce::Colour (0xff1c1d21)); g.fillRoundedRectangle (a, 6);
+            g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRoundedRectangle (a, 6);
+            g.setColour (juce::Colours::white.withAlpha (0.12f)); g.drawRoundedRectangle (a.reduced (0.5f), 6, 1.0f);
             auto fill = a.reduced (3).withWidth ((a.getWidth() - 6) * amount.norm());
             g.setColour (cz::blue); g.fillRoundedRectangle (fill, 4);
             g.setColour (juce::Colours::white.withAlpha (0.85f)); g.setFont (cz::mono (11.0f, false));
@@ -728,6 +762,7 @@ namespace
             g.setColour (cz::ink); g.setFont (cz::mono (13.0f));
             g.drawText ("PATTERN", 250, 18, 90, 28, juce::Justification::centredRight);
             g.setColour (cz::display); g.fillRoundedRectangle (patRect().toFloat(), 6);
+            g.setColour (juce::Colours::white.withAlpha (0.12f)); g.drawRoundedRectangle (patRect().toFloat().reduced (0.5f), 6, 1.0f);
             g.setColour (cz::bronzeHi); g.setFont (cz::mono (14.0f));
             g.drawText ("<", patRect().withWidth (24), juce::Justification::centred);
             g.drawText (">", patRect().withTrimmedLeft (patRect().getWidth() - 24), juce::Justification::centred);
@@ -768,14 +803,25 @@ namespace
         void paint (juce::Graphics& g) override
         {
             auto t = track();
-            g.setColour (juce::Colour (0xff17181c)); g.fillRoundedRectangle (t, 6);
+            juce::Path tube; tube.startNewSubPath (t.getCentreX(), t.getY()); tube.lineTo (t.getCentreX(), t.getBottom());
             const float y = t.getBottom() - p.norm() * t.getHeight();
-            auto fill = t.reduced (2).withTop (y);
-            g.setColour (cz::blueGlow.withAlpha (0.3f)); g.fillRoundedRectangle (fill.expanded (3), 5);
-            g.setColour (cz::blue); g.fillRoundedRectangle (fill, 4);
-            auto cap = juce::Rectangle<float> (50, 28).withCentre ({ t.getCentreX(), y });
-            cz::drawBronzeBox (g, cap, 5, false);
-            g.setColour (cz::ink.withAlpha (0.7f)); g.drawLine (cap.getX() + 9, cap.getCentreY(), cap.getRight() - 9, cap.getCentreY(), 2.0f);
+            cz::drawCable (g, tube, 0.0f, 14.0f);
+            if (p.norm() > 0.005f)
+            {
+                juce::Path lit; lit.startNewSubPath (t.getCentreX(), y); lit.lineTo (t.getCentreX(), t.getBottom());
+                g.setColour (cz::blueGlow.withAlpha (0.3f)); g.strokePath (lit, juce::PathStrokeType (20.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                g.setColour (cz::blue); g.strokePath (lit, juce::PathStrokeType (8.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                g.setColour (juce::Colour (0xffc8d8ff)); g.strokePath (lit, juce::PathStrokeType (2.0f));
+            }
+            for (int k = 0; k <= 10; ++k)
+            {
+                const float ty = t.getY() + t.getHeight() * (float) k / 10.0f;
+                g.setColour (cz::inkSoft.withAlpha (k % 5 == 0 ? 0.6f : 0.3f));
+                g.fillRect (t.getRight() + 8, ty, k % 5 == 0 ? 10.0f : 6.0f, 1.0f);
+            }
+            auto cap = juce::Rectangle<float> (46, 26).withCentre ({ t.getCentreX(), y });
+            cz::drawBronzeBox (g, cap, 6, false);
+            g.setColour (cz::blueHi); g.fillRoundedRectangle (cap.getX() + 8, cap.getCentreY() - 1.5f, cap.getWidth() - 16, 3.0f, 1.5f);
             g.setColour (cz::ink); g.setFont (cz::mono (14.0f));
             g.drawText (label, 0, getHeight() - 62, getWidth(), 20, juce::Justification::centred);
             g.setColour (cz::inkSoft); g.setFont (cz::mono (12.0f, false));
@@ -836,7 +882,8 @@ namespace
         }
         void paint (juce::Graphics& g) override
         {
-            g.setColour (juce::Colour (0xff101114)); g.fillRoundedRectangle (getLocalBounds().toFloat().expanded (6, 6), 10);
+            g.setColour (juce::Colour (0xff050506)); g.fillRoundedRectangle (getLocalBounds().toFloat().expanded (6, 6), 10);
+            g.setColour (juce::Colours::white.withAlpha (0.08f)); g.drawRoundedRectangle (getLocalBounds().toFloat().expanded (6, 6), 10, 1.0f);
             const auto labels = proc.keyLabels();
             const bool km = keyMode.on();
             for (int pass = 0; pass < 2; ++pass)
@@ -855,13 +902,13 @@ namespace
                         }
                         else
                         {
-                            juce::ColourGradient gr (juce::Colour (0xffeee9df), r.getX(), r.getY(), juce::Colour (0xffd6d0c4), r.getX(), r.getBottom(), false);
+                            juce::ColourGradient gr (juce::Colour (0xffe9ebf0), r.getX(), r.getY(), juce::Colour (0xffbfc3cc), r.getX(), r.getBottom(), false);
                             g.setGradientFill (gr);
                         }
                         g.fillRoundedRectangle (r, 4);
                         if (n % 12 == 0)
                         {
-                            g.setColour (on ? juce::Colours::white : juce::Colour (0xff8a8578));
+                            g.setColour (on ? juce::Colours::white : juce::Colour (0xff7e838e));
                             g.setFont (cz::mono (10.5f, false));
                             g.drawText ("C" + juce::String (n / 12 - 2), r.reduced (5, 6), juce::Justification::bottomLeft);
                         }
@@ -992,7 +1039,14 @@ public:
           playTab ("PLAY", [this] { return page == 0; }, [this] { setPage (0); }),
           editTab ("EDIT", [this] { return page == 1; }, [this] { setPage (1); })
     {
-        concrete = cz::makeConcrete (CordzEditor::designW, CordzEditor::designH);
+        background = cz::makeBackground (CordzEditor::designW, CordzEditor::designH);
+        buildCables();
+        auto playing = [this] { return proc.getChordInfo().playing; };
+        sound.live = playing; viz.live = playing; voicing.live = playing;
+        pads.live = [this] { return proc.padMask() != 0; };
+        key.live = [this] { return proc.apvts.getRawParameterValue ("key_mode")->load() > 0.5f; };
+        perform.live = [this, playing] { return playing() && proc.apvts.getRawParameterValue ("perf_mode")->load() > 0.5f; };
+        effects.live = [this] { return audioLevel > 0.002f; };
         wordmark = juce::ImageCache::getFromMemory (BinaryData::wordmark_png, BinaryData::wordmark_pngSize);
 
         sound.setBounds (35, 100, 470, 381);
@@ -1050,46 +1104,130 @@ public:
         repaint();
     }
 
+    //==========================================================================
+    // Cables: see-through cords that run between the panels (and behind them, visible
+    // through the acrylic). They light up and carry pulses when their signal is live.
+    enum LiveSource { Never = 0, ChordOn, Midi, KeyMode, Audio, BassOn, Melody, PadsHeld };
+    struct Cable
+    {
+        juce::Path path;
+        LiveSource source = Never;
+        float width = 13.0f, live = 0.0f;
+        bool plugEnd = false, reverse = false;
+        juce::Rectangle<int> bounds;
+    };
+    std::vector<Cable> cables;
+    float cablePhase = 0.0f;
+
+    void addCable (juce::Path p, LiveSource src, float width, bool plugEnd, bool reverse = false)
+    {
+        Cable c; c.path = std::move (p); c.source = src; c.width = width; c.plugEnd = plugEnd; c.reverse = reverse;
+        c.bounds = c.path.getBounds().expanded (width * 2.0f + 30.0f).getSmallestIntegerContainer();
+        cables.push_back (std::move (c));
+    }
+
+    void buildCables()
+    {
+        auto cubic = [] (juce::Point<float> a, juce::Point<float> c1, juce::Point<float> c2, juce::Point<float> e)
+        { juce::Path p; p.startNewSubPath (a); p.cubicTo (c1, c2, e); return p; };
+        { // header: MIDI IN socket -> along the header edge -> plug facing the logo's plug
+            juce::Path p; p.startNewSubPath (1421, 46);
+            p.cubicTo (1421, 70, 1400, 70, 1370, 70); p.lineTo (330, 70);
+            p.cubicTo (282, 70, 290, 49, 258, 49);
+            addCable (p, Midi, 9.0f, true, true);
+        }
+        addCable (cubic ({ 270, 430 }, { 270, 525 }, { 823, 525 }, { 823, 430 }), ChordOn, 13.0f, false);      // sound -> visualizer
+        addCable (cubic ({ 1381, 430 }, { 1381, 540 }, { 1150, 470 }, { 1150, 570 }), KeyMode, 11.0f, false);  // key -> perform
+        addCable (cubic ({ 690, 610 }, { 800, 610 }, { 690, 830 }, { 800, 830 }), ChordOn, 11.0f, false);      // voicing -> perform
+        { // effects -> output, down the right edge
+            juce::Path p; p.startNewSubPath (1560, 720); p.cubicTo (1665, 720, 1642, 770, 1642, 820); p.lineTo (1642, 1120);
+            addCable (p, Audio, 13.0f, false);
+        }
+        { // sound -> pads, down the left edge
+            juce::Path p; p.startNewSubPath (70, 300); p.cubicTo (5, 300, 17, 350, 17, 420); p.lineTo (17, 700);
+            p.cubicTo (17, 770, 5, 790, 70, 790);
+            addCable (p, PadsHeld, 11.0f, false);
+        }
+        // zone cables feeding the keyboard
+        { juce::Path p; p.startNewSubPath (621, 850); p.cubicTo (621, 930, 600, 923, 560, 923); p.lineTo (72, 923); addCable (p, BassOn, 11.0f, true); }
+        { juce::Path p; p.startNewSubPath (380, 850); p.cubicTo (380, 928, 450, 923, 700, 923); p.lineTo (948, 923); addCable (p, ChordOn, 11.0f, true); }
+        { juce::Path p; p.startNewSubPath (1000, 850); p.cubicTo (1000, 928, 1030, 923, 1070, 923); p.lineTo (1583, 923); addCable (p, Melody, 11.0f, true); }
+    }
+
+    float targetLive (LiveSource s, const ChordInfo& ci) const
+    {
+        switch (s)
+        {
+            case ChordOn:  return ci.playing ? 1.0f : 0.0f;
+            case Midi:     return midiFlash > 0 ? 1.0f : 0.0f;
+            case KeyMode:  return proc.apvts.getRawParameterValue ("key_mode")->load() > 0.5f ? 1.0f : 0.0f;
+            case Audio:    return audioLevel > 0.002f ? 1.0f : 0.0f;
+            case BassOn:   return ci.playing && ci.bassNote >= 0 ? 1.0f : 0.0f;
+            case Melody:   for (int n = 72; n < 128; ++n) if (proc.keyboardState.isNoteOnForChannels (0xffff, n)) return 1.0f; return 0.0f;
+            case PadsHeld: return proc.padMask() != 0 ? 1.0f : 0.0f;
+            case Never: default: return 0.0f;
+        }
+    }
+
+    void paintCable (juce::Graphics& g, const Cable& c)
+    {
+        std::vector<float> pulses;
+        if (c.live > 0.01f)
+            for (int k = 0; k < 3; ++k)
+            {
+                float t = std::fmod (cablePhase + (float) k / 3.0f, 1.0f);
+                pulses.push_back (c.reverse ? 1.0f - t : t);
+            }
+        cz::drawCable (g, c.path, c.live, c.width, pulses);
+        if (c.plugEnd)
+        {
+            const float len = c.path.getLength();
+            const auto end = c.path.getPointAlongPath (len), before = c.path.getPointAlongPath (len - 6.0f);
+            const float ang = std::atan2 (end.y - before.y, end.x - before.x);
+            const float k = c.width / 13.0f;
+            juce::Graphics::ScopedSaveState ss (g);
+            g.addTransform (juce::AffineTransform::scale (k, k, end.x, end.y));
+            cz::drawPlug (g, end.translated (std::cos (ang) * 22.0f, std::sin (ang) * 22.0f), ang, c.live);
+        }
+    }
+
     void paint (juce::Graphics& g) override
     {
         const auto b = getLocalBounds().toFloat();
-        g.drawImageAt (concrete, 0, 0);
-        // header
-        juce::ColourGradient hg (juce::Colour (0xff2a2b30), 0, 0, juce::Colour (0xff1b1c20), 0, 72, false);
-        g.setGradientFill (hg);
-        g.fillRect (0.0f, 0.0f, b.getWidth(), 72.0f);
-        g.setColour (cz::bronze); g.fillRect (0.0f, 72.0f, b.getWidth(), 3.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.25f)); g.fillRect (0.0f, 75.0f, b.getWidth(), 6.0f);
+        g.drawImageAt (background, 0, 0);
+        // header: a dark smoked strip
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.fillRect (0.0f, 0.0f, b.getWidth(), 82.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.fillRect (0.0f, 82.0f, b.getWidth(), 1.0f);
+
+        // logo glow + spark between the two plugs when MIDI arrives
+        const float spark = cables.empty() ? 0.0f : cables[0].live;
+        if (spark > 0.01f)
+        {
+            juce::ColourGradient rg (juce::Colours::white.withAlpha (0.9f * spark), 248, 49, cz::blueGlow.withAlpha (0.0f), 278, 49, true);
+            g.setGradientFill (rg); g.fillEllipse (218, 19, 60, 60);
+        }
         g.setOpacity (1.0f);
         g.drawImage (wordmark, juce::Rectangle<float> (40, 8, 200, 57), juce::RectanglePlacement::centred);
-        g.setColour (juce::Colour (0xff15161a)); g.fillRoundedRectangle (266, 10, 170, 52, 9);
 
-        const bool midi = midiFlash > 0;
-        g.setColour (midi ? cz::blueHi : cz::blue.withAlpha (0.35f));
-        if (midi) { g.setColour (cz::blueGlow.withAlpha (0.4f)); g.fillEllipse (1413, 30, 16, 16); g.setColour (cz::blueHi); }
-        g.fillEllipse (1416, 33, 10, 10);
-        g.setColour (cz::dim); g.setFont (cz::mono (16.0f));
-        g.drawText ("MIDI IN", 1436, 22, 90, 32, juce::Justification::centredLeft);
-        g.setColour (juce::Colour (0xff15161a)); g.fillRoundedRectangle (1525, 15, 105, 42, 7);
-        g.setColour (juce::Colour (0xff3a3c42)); g.drawRoundedRectangle (1525, 15, 105, 42, 7, 1.2f);
+        for (auto& c : cables) paintCable (g, c);
+
+        g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillRoundedRectangle (266, 10, 170, 52, 10);
+        g.setColour (juce::Colours::white.withAlpha (0.1f)); g.drawRoundedRectangle (266.5f, 10.5f, 169, 51, 10, 1.0f);
+
+        cz::drawSocket (g, { 1421, 38 }, 9.0f, midiFlash > 0);
+        g.setColour (midiFlash > 0 ? cz::blueHi : cz::dim); g.setFont (cz::mono (16.0f));
+        g.drawText ("MIDI IN", 1440, 22, 90, 32, juce::Justification::centredLeft);
+        cz::drawBronzeBox (g, { 1527, 16, 101, 40 }, 8, false);
         g.setColour (cz::text); g.setFont (cz::mono (15.0f));
-        g.drawText ("OPTIONS", 1525, 15, 105, 42, juce::Justification::centred);
+        g.drawText ("OPTIONS", 1527, 14, 101, 40, juce::Justification::centred);
 
-        // zone bars
+        // zone labels above their cables
         g.setFont (cz::mono (11.5f));
-        struct Z { const char* t; float x0, x1; juce::Colour c; };
-        const float ww = 1587.0f / 35.0f;
-        const Z zones[] = { { "BASS ZONE", 34, 34 + 14 * ww - 4, cz::bronze },
-                            { "CHORD ZONE C3-B3", 34 + 14 * ww + 4, 34 + 21 * ww - 4, cz::blue },
-                            { "MELODY - SINGLE NOTES", 34 + 21 * ww + 4, 1621, cz::inkSoft } };
-        for (auto& z : zones)
-        {
-            g.setColour (cz::ink); g.drawText (z.t, (int) z.x0, 904, 300, 14, juce::Justification::centredLeft);
-            g.setColour (z.c.withAlpha (0.9f)); g.fillRoundedRectangle (z.x0, 921, z.x1 - z.x0, 5, 2.5f);
-        }
-        // screws
-        for (auto p : { juce::Point<float> (18, 94), juce::Point<float> (1638, 94), juce::Point<float> (18, 1086), juce::Point<float> (1638, 1086) })
-            cz::drawScrew (g, p, 8.0f, p.x * 0.01f + p.y * 0.003f);
+        g.setColour (cz::bronzeHi.withAlpha (0.85f)); g.drawText ("BASS ZONE  C1-B2", 74, 897, 300, 14, juce::Justification::centredLeft);
+        g.setColour (cz::blueHi);                     g.drawText ("CHORD ZONE  C3-B3", 704, 897, 300, 14, juce::Justification::centredLeft);
+        g.setColour (cz::inkSoft);                    g.drawText ("MELODY  -  SINGLE NOTES", 1076, 897, 300, 14, juce::Justification::centredLeft);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
@@ -1124,17 +1262,30 @@ public:
 
     void tick()
     {
-        if (proc.midiActivity.exchange (false)) midiFlash = 6;
-        if (midiFlash > 0 && --midiFlash <= 1) repaint (1405, 20, 30, 36);
-        else if (midiFlash > 0) repaint (1405, 20, 30, 36);
+        if (proc.midiActivity.exchange (false)) midiFlash = 8;
+        if (midiFlash > 0) --midiFlash;
         if (page == 0) viz.tick();
         keyboard.tick();
+
+        // cables: ease toward their live state, move the pulses, repaint only where they run
+        const auto ci = proc.getChordInfo();
+        { std::vector<float> sc; proc.copyScope (sc); float pk = 0; for (int i = 0; i < 512; ++i) pk = std::max (pk, std::abs (sc[(size_t) (sc.size() - 1 - (size_t) i)])); audioLevel = pk; }
+        cablePhase = std::fmod (cablePhase + 0.011f, 1.0f);
+        for (auto& c : cables)
+        {
+            const float t = targetLive (c.source, ci);
+            const float before = c.live;
+            c.live += (t - c.live) * (t > c.live ? 0.45f : 0.12f);
+            if (c.live < 0.005f) c.live = 0.0f;
+            if (c.live > 0.0f || before > 0.0f) repaint (c.bounds);
+        }
+        if (midiFlash > 0 || cables[0].live > 0.0f) repaint (200, 0, 1456, 82);
 
         // repaint the controls when anything they show has changed
         juce::int64 h = proc.padMask() * 31 + proc.currentStep() * 7 + proc.stepMask.load() * 131;
         for (auto* p : proc.getParameters())
             if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p)) h = h * 1000003 + (juce::int64) (rp->getValue() * 10000.0f);
-        h += proc.currentChordSoundName().hashCode64();
+        h += proc.currentChordSoundName().hashCode64() + (ci.playing ? 17 : 0) + (audioLevel > 0.002f ? 29 : 0);
         if (h != lastHash)
         {
             lastHash = h;
@@ -1145,7 +1296,8 @@ public:
 
     CordzProcessor& proc;
     CordzEditor& editor;
-    juce::Image concrete, wordmark;
+    juce::Image background, wordmark;
+    float audioLevel = 0.0f;
     SoundPanel sound;
     VisualizerPanel viz;
     KeyPanel key;
