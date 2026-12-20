@@ -485,7 +485,7 @@ void CordzProcessor::triggerChord (int key, float velocity, int offset)
     info.name = chord.name; info.roman = chord.roman;
     info.notes = v.notes; info.inversion = v.inversion; info.spread = v.spread; info.voicing = v.voicing;
     info.bassNote = bassOn ? v.bassNote : -1;
-    info.bassName = bassOn ? std::string (noteName (v.bassNote % 12)) + std::to_string (v.bassNote / 12 - 1) : std::string();
+    info.bassName = bassOn ? std::string (noteName (v.bassNote % 12)) + std::to_string (v.bassNote / 12 - 2) : std::string();
     info.playing = true;
 }
 
