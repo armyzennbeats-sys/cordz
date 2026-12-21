@@ -25,7 +25,7 @@ endif()
 
 juce_add_plugin(Cordz
     PRODUCT_NAME "Cordz"
-    COMPANY_NAME "LowRoll"
+    COMPANY_NAME "World Is Bond"
     BUNDLE_ID "com.lowroll.cordz"
     PLUGIN_MANUFACTURER_CODE Lwrl
     PLUGIN_CODE Cdz1

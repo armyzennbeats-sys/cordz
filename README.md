@@ -1,6 +1,6 @@
 # Cordz
 
-A chord instrument (VST3 / AU / Standalone) from the LowRoll family. Hold a pad, press one key, get the whole chord,
+A chord instrument (VST3 / AU / Standalone) from World Is Bond. Hold a pad, press one key, get the whole chord,
 with a bass that follows along.
 
 - 8 chord pads (Maj, Min, Sus, Dim, 6, m7, M7, 9) that combine into 20+ chord types

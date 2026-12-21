@@ -1,3 +1,5 @@
+Plugins are now listed under the vendor name **World Is Bond** in your DAW (Logic: AU Instruments > World Is Bond). Existing projects keep working.
+
 **Install on Mac without the Apple warning:** quit your DAW, open Terminal and paste:
 
 ```
